@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="flex justify-between items-center mb-6">
+        <h1>All Deliveries</h1>
+        <div class="text-muted">Tracking total {{ deliveries|length }} orders</div>
+    </div>
+
+    <div class="card">
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="text-align: left; border-bottom: 2px solid var(--background);">
+                    <th style="padding: 1rem;">ID</th>
+                    <th style="padding: 1rem;">Client</th>
+                    <th style="padding: 1rem;">Driver</th>
+                    <th style="padding: 1rem;">Route</th>
+                    <th style="padding: 1rem;">Status</th>
+                    <th style="padding: 1rem;">Fare</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in deliveries %}
+                <tr style="border-bottom: 1px solid var(--background);">
+                    <td style="padding: 1rem; font-weight: 700;">#{{ d.id }}</td>
+                    <td style="padding: 1rem;">{{ d.customer_name }}</td>
+                    <td style="padding: 1rem;">{{ d.driver_name or "Pending..." }}</td>
+                    <td style="padding: 1rem;">
+                        <div style="font-size: 0.8rem;"><b>Pick:</b> {{ d.pickup_location }}</div>
+                        <div style="font-size: 0.8rem;"><b>Drop:</b> {{ d.drop_location }}</div>
+                    </td>
+                    <td style="padding: 1rem;">
+                        <span style="font-size: 0.75rem; font-weight: 800;">{{ d.status }}</span>
+                    </td>
+                    <td style="padding: 1rem; font-weight: 700;">₹{{ "%.2f"|format(d.fare or 0.0) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

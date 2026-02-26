@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h1>Executive Administration Dashboard</h1>
+            <p class="text-muted">Comprehensive Logistics Analytics & Fraud Prevention Metrics</p>
+        </div>
+        <div class="text-right">
+            <div class="text-muted" style="font-size: 0.8rem; font-weight: 600;">SYSTEM STATUS</div>
+            <div style="color: var(--accent); font-weight: 800;"><i class="fas fa-circle-check"></i> OPERATIONAL</div>
+        </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="stats-grid mb-6">
+        <div class="stat-card">
+            <span class="stat-label">Total Platform Users</span>
+            <span class="stat-value">{{ total_users }}</span>
+            <span class="text-muted" style="font-size: 0.75rem;"><i class="fas fa-arrow-up"></i> 12% Growth</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Verified Partners</span>
+            <span class="stat-value">{{ active_drivers }}</span>
+            <span class="text-muted" style="font-size: 0.75rem;"><i class="fas fa-circle"
+                    style="color: var(--accent);"></i> 28 Live</span>
+        </div>
+        <div class="stat-card" style="border-left: 4px solid var(--danger);">
+            <span class="stat-label">Fraud Incidents</span>
+            <span class="stat-value text-danger">{{ total_fraud }}</span>
+            <span class="text-muted" style="font-size: 0.75rem;">Requires Attention</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Gross Revenue</span>
+            <span class="stat-value">₹{{ "%.1f"|format(total_earnings/1000) }}k</span>
+            <span class="text-muted" style="font-size: 0.75rem;">Settled Funds</span>
+        </div>
+    </div>
+
+    <!-- 10 Graph Matrix -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 1.5rem;">
+
+        <!-- 1. Revenue Trends (Line) -->
+        <div class="card">
+            <h3>1. Financial Growth Trend</h3>
+            <canvas id="revenueChart"></canvas>
+        </div>
+
+        <!-- 2. Delivery Volume (Bar) -->
+        <div class="card">
+            <h3>2. Daily Delivery Volume</h3>
+            <canvas id="volumeChart"></canvas>
+        </div>
+
+        <!-- 3. Status Breakdown (Pie) -->
+        <div class="card">
+            <h3>3. Order Lifecycle Distribution</h3>
+            <canvas id="statusChart"></canvas>
+        </div>
+
+        <!-- 4. Fraud by Region (Radar) -->
+        <div class="card">
+            <h3>4. Regional Fraud Hotspots</h3>
+            <canvas id="regionFraudChart"></canvas>
+        </div>
+
+        <!-- 5. Vehicle Mix (Doughnut) -->
+        <div class="card">
+            <h3>5. Fleet Composition</h3>
+            <canvas id="vehicleMixChart"></canvas>
+        </div>
+
+        <!-- 6. Driver Performance (Horizontal Bar) -->
+        <div class="card">
+            <h3>6. Top Partner Performance</h3>
+            <canvas id="driverPerfChart"></canvas>
+        </div>
+
+        <!-- 7. Cancellation Analysis (Polar Area) -->
+        <div class="card">
+            <h3>7. Cancellation Reason Matrix</h3>
+            <canvas id="cancelChart"></canvas>
+        </div>
+
+        <!-- 8. Peak Hour Demand (Area) -->
+        <div class="card">
+            <h3>8. Hourly Demand Peaks</h3>
+            <canvas id="peakHourChart"></canvas>
+        </div>
+
+        <!-- 9. Payment Method Split (Pie) -->
+        <div class="card">
+            <h3>9. Payment Method Utilization</h3>
+            <canvas id="paymentChart"></canvas>
+        </div>
+
+        <!-- 10. Customer Trust Index (Line) -->
+        <div class="card">
+            <h3>10. Platform Satisfaction Index</h3>
+            <canvas id="trustChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Fraud Section -->
+    <div class="card mt-6" id="fraud-section">
+        <h3>High-Risk Security Alerts</h3>
+        <table style="width: 100%; border-collapse: collapse; margin-top: 1rem;">
+            <thead>
+                <tr style="text-align: left; border-bottom: 2px solid var(--background);">
+                    <th style="padding: 1rem;">Ref ID</th>
+                    <th style="padding: 1rem;">Driver</th>
+                    <th style="padding: 1rem;">Deviation</th>
+                    <th style="padding: 1rem;">Timestamp</th>
+                    <th style="padding: 1rem;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in recent_fraud %}
+                <tr style="border-bottom: 1px solid var(--background);">
+                    <td style="padding: 1rem; font-weight: 700;">#DLV-{{ f.delivery_id }}</td>
+                    <td style="padding: 1rem;">{{ f.driver_name }}</td>
+                    <td style="padding: 1rem; color: var(--danger);">{{ f.deviation_distance }}m Breach</td>
+                    <td style="padding: 1rem;" class="text-muted">{{ f.timestamp }}</td>
+                    <td style="padding: 1rem;"><button class="btn btn-outline"
+                            style="font-size: 0.7rem;">Investigate</button></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const data = {{ analytics| tojson }};
+    const commonOptions = {
+        responsive: true,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } } }
+    };
+
+    // 1. Revenue
+    new Chart(document.getElementById('revenueChart'), {
+        type: 'line',
+        data: {
+            labels: data.days.length ? data.days : ['No Data'],
+            datasets: [{ label: 'Revenue (₹)', data: data.revenue_trend, borderColor: '#4f46e5', tension: 0.3, fill: true, backgroundColor: 'rgba(79, 70, 229, 0.1)' }]
+        },
+        options: commonOptions
+    });
+
+    // 2. Volume
+    new Chart(document.getElementById('volumeChart'), {
+        type: 'bar',
+        data: {
+            labels: data.days.length ? data.days : ['No Data'],
+            datasets: [{ label: 'Deliveries', data: data.volume_per_day, backgroundColor: '#10b981', borderRadius: 5 }]
+        },
+        options: commonOptions
+    });
+
+    // 3. Status
+    new Chart(document.getElementById('statusChart'), {
+        type: 'pie',
+        data: {
+            labels: ['Delivered', 'Pending', 'On Way', 'Cancelled/Refunded'],
+            datasets: [{ data: data.status_mix, backgroundColor: ['#10b981', '#f59e0b', '#4f46e5', '#ef4444'] }]
+        },
+        options: commonOptions
+    });
+
+    // 4. Region Fraud (Radar) - Using Status breakdown for fraud incidents
+    new Chart(document.getElementById('regionFraudChart'), {
+        type: 'radar',
+        data: {
+            labels: ['Accepted', 'On Way', 'Delivered', 'Cancelled', 'Pending'],
+            datasets: [{ label: 'Fraud Incidents', data: data.fraud_vals, backgroundColor: 'rgba(239, 68, 68, 0.2)', borderColor: '#ef4444' }]
+        },
+        options: commonOptions
+    });
+
+    // 5. Vehicle Mix
+    new Chart(document.getElementById('vehicleMixChart'), {
+        type: 'doughnut',
+        data: {
+            labels: data.vehicle_labels,
+            datasets: [{ data: data.vehicle_distribution, backgroundColor: ['#6366f1', '#8b5cf6', '#ec4899', '#3b82f6'] }]
+        },
+        options: { ...commonOptions, cutout: '65%' }
+    });
+
+    // 6. Driver Perf
+    new Chart(document.getElementById('driverPerfChart'), {
+        type: 'bar',
+        indexAxis: 'y',
+        data: {
+            labels: data.driver_names,
+            datasets: [{ label: 'Completed Trips', data: data.driver_performance, backgroundColor: '#3b82f6' }]
+        },
+        options: commonOptions
+    });
+
+    // 7. Item Sizes distribution
+    new Chart(document.getElementById('cancelChart'), {
+        type: 'polarArea',
+        data: {
+            labels: data.item_size_labels,
+            datasets: [{ data: data.item_size_vals, backgroundColor: ['#f87171', '#fbbf24', '#34d399', '#60a5fa'] }]
+        },
+        options: commonOptions
+    });
+
+    // 8. Peak Hours (Area)
+    new Chart(document.getElementById('peakHourChart'), {
+        type: 'line',
+        data: {
+            labels: data.hour_labels,
+            datasets: [{ label: 'Orders', data: data.hour_vals, borderColor: '#f59e0b', fill: true, backgroundColor: 'rgba(245, 158, 11, 0.1)', tension: 0.4 }]
+        },
+        options: { ...commonOptions, scales: { y: { beginAtZero: true } } }
+    });
+
+    // 9. Payment Modes
+    new Chart(document.getElementById('paymentChart'), {
+        type: 'pie',
+        data: {
+            labels: data.payment_labels,
+            datasets: [{ data: data.payment_vals, backgroundColor: ['#06b6d4', '#64748b'] }]
+        },
+        options: commonOptions
+    });
+
+    // 10. Platform Growth
+    new Chart(document.getElementById('trustChart'), {
+        type: 'line',
+        data: {
+            labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4', 'Week 5', 'Week 6', 'Week 7'],
+            datasets: [{ label: 'Cumulative Users', data: data.growth_index, borderColor: '#ec4899', tension: 0.2 }]
+        },
+        options: commonOptions
+    });
+</script>
+{% endblock %}

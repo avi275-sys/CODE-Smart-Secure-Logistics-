@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="flex justify-between items-center mb-6">
+        <h1>Delivery History</h1>
+        <button class="btn btn-outline" onclick="location.href='{{ url_for('user_dashboard') }}'">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </button>
+    </div>
+
+    <div class="card">
+        {% if history %}
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="text-align: left; border-bottom: 2px solid var(--background);">
+                    <th style="padding: 1rem;">ID</th>
+                    <th style="padding: 1rem;">Item</th>
+                    <th style="padding: 1rem;">Route</th>
+                    <th style="padding: 1rem;">Status</th>
+                    <th style="padding: 1rem;">Date</th>
+                    <th style="padding: 1rem;">Cost</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in history %}
+                <tr style="border-bottom: 1px solid var(--background);">
+                    <td style="padding: 1rem; font-weight: 700;">#{{ item.id }}</td>
+                    <td style="padding: 1rem;">
+                        <div style="font-weight: 600;">{{ item.item_name }}</div>
+                        <div class="text-muted" style="font-size: 0.75rem;">{{ item.vehicle_type }}</div>
+                    </td>
+                    <td style="padding: 1rem;">
+                        <div style="font-size: 0.875rem;"><i class="fas fa-location-dot"
+                                style="color: var(--primary);"></i> {{ item.pickup_location }}</div>
+                        <div style="font-size: 0.875rem;"><i class="fas fa-location-arrow"
+                                style="color: var(--accent);"></i> {{ item.drop_location }}</div>
+                    </td>
+                    <td style="padding: 1rem;">
+                        {% if item.status == 'DELIVERED' %}
+                        <span
+                            style="background: #d1fae5; color: var(--accent); padding: 0.25rem 0.75rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 700;">DELIVERED</span>
+                        {% elif item.status == 'REFUNDED' or item.status == 'FRAUD_REFUNDED' %}
+                        <span
+                            style="background: #ecfdf5; color: #059669; padding: 0.25rem 0.75rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 700;">REFUNDED</span>
+                        {% elif item.status == 'CANCELLED' %}
+                        <span
+                            style="background: #fee2e2; color: var(--danger); padding: 0.25rem 0.75rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 700;">CANCELLED</span>
+                        {% else %}
+                        <span
+                            style="background: #e0e7ff; color: var(--primary); padding: 0.25rem 0.75rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 700;">{{
+                            item.status }}</span>
+                        {% endif %}
+
+                        {% if item.fraud_alert and item.refund_amount == 0 %}
+                        <div style="margin-top: 0.5rem;">
+                            <button class="btn btn-primary"
+                                style="padding: 0.25rem 0.5rem; font-size: 0.7rem; background: var(--danger); border: none;"
+                                onclick="claimPastRefund({{ item.id }})">Claim Fraud Refund</button>
+                        </div>
+                        {% endif %}
+                    </td>
+                    <td style="padding: 1rem; font-size: 0.875rem;" class="text-muted">{{ item.created_at }}</td>
+                    <td style="padding: 1rem; font-weight: 700;">
+                        {% if item.refund_amount > 0 %}
+                        <span style="color: var(--accent); white-space: nowrap;">+₹{{ "%.2f"|format(item.refund_amount)
+                            }}</span>
+                        {% elif item.compensation_earned > 0 %}
+                        <span style="color: var(--danger); white-space: nowrap;">-₹{{
+                            "%.2f"|format(item.compensation_earned) }}</span>
+                        {% else %}
+                        ₹{{ "%.2f"|format(item.fare or 0.0) }}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div style="text-align: center; padding: 3rem;">
+            <p class="text-muted">No delivery history found.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    async function claimPastRefund(id) {
+        if (confirm("Request a refund for this delivery due to reported route deviation?")) {
+            const response = await fetch(`/api/claim_refund/${id}`, { method: 'POST' });
+            const data = await response.json();
+            if (response.ok) {
+                alert(data.message);
+                location.reload();
+            } else {
+                alert(data.error);
+            }
+        }
+    }
+</script>
+{% endblock %}

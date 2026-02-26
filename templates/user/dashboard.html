@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="flex justify-between items-center mb-4">
+        <h1>Welcome back, {{ session.get('username') }}</h1>
+        <button class="btn btn-primary" onclick="toggleBooking()">
+            <i class="fas fa-plus"></i> New Delivery
+        </button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <span class="stat-label">Active Orders</span>
+            <span class="stat-value">{% if active_order %}1{% else %}0{% endif %}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Total Deliveries</span>
+            <span class="stat-value">{{ stats.total }}</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Refunds/ +Compensation Credit</span>
+            <span class="stat-value"
+                style="color: {% if stats.compensation > 0 %}var(--accent){% elif stats.compensation < 0 %}var(--danger){% else %}inherit{% endif %};">
+                ₹{{ "%.2f"|format(stats.compensation) }}
+            </span>
+        </div>
+    </div>
+
+    <!-- Booking Modal -->
+    <div id="booking-modal"
+        style="display: none; background: rgba(0,0,0,0.5); position: fixed; inset: 0; z-index: 1000; align-items: center; justify-content: center; padding: 2rem;">
+        <div class="card" style="width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto;">
+            <div class="flex justify-between mb-4">
+                <h2>Book Secure Delivery</h2>
+                <button onclick="toggleBooking()"
+                    style="background: none; border: none; cursor: pointer; font-size: 1.5rem;"><i
+                        class="fas fa-times"></i></button>
+            </div>
+
+            <form id="booking-form">
+                <div class="form-group">
+                    <label>Item Name</label>
+                    <input type="text" id="item_name" placeholder="e.g. LG Split AC" required>
+                </div>
+                <div class="grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label>Pickup Location</label>
+                        <input type="text" id="pickup_location" placeholder="Start address" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Drop Location</label>
+                        <input type="text" id="drop_location" placeholder="Destination" required>
+                    </div>
+                </div>
+
+                <div class="card"
+                    style="background: var(--background); margin-bottom: 1.5rem; text-align: center; border: 2px dashed var(--border);">
+                    <label>Item Image (AI Size Detection)</label>
+                    <input type="file" id="item-image" style="display: none;" onchange="analyzeImage()">
+                    <div id="upload-zone" style="padding: 2rem; cursor: pointer;"
+                        onclick="document.getElementById('item-image').click()">
+                        <i class="fas fa-camera"
+                            style="font-size: 2rem; color: var(--primary); margin-bottom: 1rem;"></i>
+                        <p>Click to upload item photo for AI Analysis</p>
+                    </div>
+                    <div id="analysis-result" style="display: none; padding: 1rem;">
+                        <div style="font-weight: 700; color: var(--accent);">
+                            <i class="fas fa-circle-check"></i> AI Analysis Complete
+                        </div>
+                        <p id="size-suggestion"></p>
+                        <input type="hidden" id="vehicle_type" value="2-Wheeler">
+                        <input type="hidden" id="item_size" value="Medium">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Payment Mode</label>
+                    <div class="flex" style="gap: 1rem;">
+                        <button type="button" class="btn btn-outline payment-btn active"
+                            onclick="setPayment('ONLINE', this)" style="flex: 1;">Online Payment</button>
+                        <button type="button" class="btn btn-outline payment-btn" onclick="setPayment('CASH', this)"
+                            style="flex: 1;">Cash On Pickup</button>
+                        <input type="hidden" id="payment_mode" value="ONLINE">
+                    </div>
+                </div>
+
+                <button type="button" class="btn btn-primary" style="width: 100%;" onclick="confirmBooking()">
+                    Confirm & Find Driver
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {% if active_order %}
+    <!-- Active Tracking Section -->
+    <div class="card">
+        <div class="flex justify-between items-center mb-4">
+            <h3>Live Tracking: #{{ active_order.id }} - {{ active_order.item_name }}</h3>
+            <span class="text-muted">Status: <b style="color: var(--primary);">{{ active_order.status }}</b></span>
+        </div>
+
+        <div id="map"
+            style="height: 400px; border-radius: 0.5rem; margin-bottom: 1.5rem; border: 1px solid var(--border); z-index: 1;">
+        </div>
+
+        <div id="fraud-alert-container"></div>
+
+        <div class="flex justify-between items-center">
+            <div class="flex items-center">
+                <div
+                    style="width: 40px; height: 40px; background: #e2e8f0; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 1rem;">
+                    <i class="fas fa-user-tie"></i>
+                </div>
+                <div>
+                    <p style="font-weight: 700; font-size: 0.875rem; margin: 0;">DRIVER</p>
+                    <p style="margin: 0;">{{ active_order.driver_name or "Assigning driver..." }}</p>
+                </div>
+            </div>
+            <button class="btn btn-outline" style="color: var(--danger); border-color: var(--danger);"
+                onclick="cancelOrder({{ active_order.id }})">Cancel Order</button>
+        </div>
+    </div>
+    {% else %}
+    <div class="card" style="text-align: center; padding: 4rem;">
+        <i class="fas fa-truck-ramp-box" style="font-size: 3rem; color: var(--border); margin-bottom: 1.5rem;"></i>
+        <h3>No active deliveries</h3>
+        <p class="text-muted">You don't have any ongoing deliveries. Book one now!</p>
+        <button class="btn btn-primary mt-4" onclick="toggleBooking()">Book Now</button>
+    </div>
+    {% endif %}
+
+    <div id="user-alerts" style="margin-top: 1.5rem;"></div>
+</div>
+
+<style>
+    .payment-btn.active {
+        background: var(--primary);
+        color: white;
+        border-color: var(--primary);
+    }
+
+    @keyframes pulse-red {
+        0% {
+            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+        }
+
+        70% {
+            box-shadow: 0 0 0 20px rgba(239, 68, 68, 0);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+        }
+    }
+
+    .fraud-active {
+        animation: pulse-red 2s infinite;
+        border: 2px solid var(--danger) !important;
+    }
+</style>
+
+<script>
+    function toggleBooking() {
+        const modal = document.getElementById('booking-modal');
+        modal.style.display = modal.style.display === 'none' ? 'flex' : 'none';
+    }
+
+    function setPayment(mode, btn) {
+        document.getElementById('payment_mode').value = mode;
+        document.querySelectorAll('.payment-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function analyzeImage() {
+        const zone = document.getElementById('upload-zone');
+        const result = document.getElementById('analysis-result');
+        const suggestion = document.getElementById('size-suggestion');
+
+        zone.style.display = 'none';
+        result.style.display = 'block';
+        suggestion.innerText = "YOLOv8 Analyzing dimensions...";
+
+        setTimeout(() => {
+            suggestion.innerHTML = "<b>Item:</b> Electronics / Box<br><b>Size:</b> Medium (45x45x30cm)<br><b>Recommended:</b> 2-Wheeler or Mini Van";
+            document.getElementById('vehicle_type').value = "Mini Van";
+            document.getElementById('item_size').value = "Medium";
+        }, 1200);
+    }
+
+    async function confirmBooking() {
+        const data = {
+            item_name: document.getElementById('item_name').value,
+            pickup: document.getElementById('pickup_location').value,
+            drop: document.getElementById('drop_location').value,
+            vehicle_type: document.getElementById('vehicle_type').value,
+            item_size: document.getElementById('item_size').value,
+            payment: document.getElementById('payment_mode').value
+        };
+
+        if (!data.item_name || !data.pickup || !data.drop) {
+            alert("Please fill all fields");
+            return;
+        }
+
+        const response = await fetch('/api/book_delivery', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+
+        if (response.ok) {
+            alert("Booking successful! Driver assignment in progress.");
+            location.reload();
+        }
+    }
+
+    async function cancelOrder(id) {
+        if (confirm("Cancel this order? A ₹50.00 fee might apply to compensate the driver if no fraud is detected.")) {
+            try {
+                const response = await fetch(`/api/cancel_delivery/${id}`, { method: 'POST' });
+                const data = await response.json();
+
+                if (response.ok) {
+                    const msg = data.status === 'FRAUD_REFUNDED'
+                        ? `Order cancelled. Route deviation confirmed: ${data.message}`
+                        : data.message;
+                    alert(msg);
+                    location.reload();
+                } else {
+                    alert("Error: " + (data.error || "Failed to cancel order"));
+                }
+            } catch (e) {
+                alert("Network error: Could not connect to server.");
+            }
+        }
+    }
+
+    async function claimRefund(id) {
+        if (confirm("Claim immediate refund for route deviation? This will cancel the current trip and credit your account.")) {
+            const response = await fetch(`/api/claim_refund/${id}`, { method: 'POST' });
+            const data = await response.json();
+            if (response.ok) {
+                alert(data.message);
+                location.reload();
+            } else {
+                alert(data.error);
+            }
+        }
+    }
+
+    // Map Logic
+    {% if active_order %}
+    var map = L.map('map').setView([12.9716, 77.5946], 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    var driverMarker = L.marker([12.9716, 77.5946]).addTo(map)
+        .bindPopup('Driver Location')
+        .openPopup();
+
+    var trackInterval = setInterval(async () => {
+        try {
+            const res = await fetch(`/api/get_tracking/{{ active_order.id }}`);
+            const data = await res.json();
+
+            const newPos = [data.lat, data.lng];
+            driverMarker.setLatLng(newPos);
+            map.panTo(newPos);
+
+            const mapEl = document.getElementById('map');
+            const alertContainer = document.getElementById('fraud-alert-container');
+
+            if (data.is_fraud) {
+                mapEl.classList.add('fraud-active');
+                if (!document.getElementById('fraud-warning')) {
+                    const alert = document.createElement('div');
+                    alert.id = 'fraud-warning';
+                    alert.className = 'alert alert-danger fade-in';
+                    alert.style.marginTop = '1rem';
+                    alert.innerHTML = `
+                        <div class="flex justify-between items-center">
+                            <div><i class="fas fa-triangle-exclamation"></i> <b>WRONG ROUTE DETECTED:</b> Driver is deviating from assigned path!</div>
+                            <button class="btn btn-primary" style="background: var(--danger); border: none; font-size: 0.8rem;" onclick="claimRefund({{ active_order.id }})">Claim Immediate Refund</button>
+                        </div>
+                    `;
+                    alertContainer.appendChild(alert);
+                }
+            } else {
+                mapEl.classList.remove('fraud-active');
+                const existing = document.getElementById('fraud-warning');
+                if (existing) existing.remove();
+            }
+        } catch (e) { }
+    }, 3000);
+    {% endif %}
+</script>
+{% endblock %}

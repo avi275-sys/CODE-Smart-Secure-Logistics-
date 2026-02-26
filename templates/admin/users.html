@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="flex justify-between items-center mb-6">
+        <h1>User Management</h1>
+        <div class="text-muted">Total Registered Users: {{ users|length }}</div>
+    </div>
+
+    <div class="card">
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="text-align: left; border-bottom: 2px solid var(--background);">
+                    <th style="padding: 1rem;">ID</th>
+                    <th style="padding: 1rem;">Full Name</th>
+                    <th style="padding: 1rem;">Username</th>
+                    <th style="padding: 1rem;">Role</th>
+                    <th style="padding: 1rem;">Joined Date</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for user in users %}
+                <tr style="border-bottom: 1px solid var(--background);">
+                    <td style="padding: 1rem; font-weight: 700;">#{{ user.id }}</td>
+                    <td style="padding: 1rem;">{{ user.full_name }}</td>
+                    <td style="padding: 1rem; font-weight: 600;">{{ user.username }}</td>
+                    <td style="padding: 1rem;">
+                        {% if user.role == 'admin' %}
+                        <span
+                            style="background: #fee2e2; color: var(--danger); padding: 0.25rem 0.75rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 700;">ADMIN</span>
+                        {% elif user.role == 'driver' %}
+                        <span
+                            style="background: #e0e7ff; color: var(--primary); padding: 0.25rem 0.75rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 700;">DRIVER</span>
+                        {% else %}
+                        <span
+                            style="background: #d1fae5; color: var(--accent); padding: 0.25rem 0.75rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 700;">USER</span>
+                        {% endif %}
+                    </td>
+                    <td style="padding: 1rem;" class="text-muted">{{ user.created_at }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

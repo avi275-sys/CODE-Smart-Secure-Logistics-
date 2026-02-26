@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="fade-in">
+    <div class="flex justify-between items-center mb-6">
+        <h1 style="color: var(--danger);"><i class="fas fa-shield-virus"></i> High Priority Fraud Alerts</h1>
+        <div class="text-muted">Filtered: Route Deviations > 500m</div>
+    </div>
+
+    <div class="card" style="border-top: 4px solid var(--danger);">
+        {% if alerts %}
+        <table style="width: 100%; border-collapse: collapse;">
+            <thead>
+                <tr style="text-align: left; border-bottom: 2px solid var(--background);">
+                    <th style="padding: 1rem;">Incident ID</th>
+                    <th style="padding: 1rem;">Driver</th>
+                    <th style="padding: 1rem;">Order Ref</th>
+                    <th style="padding: 1rem;">Deviation Log</th>
+                    <th style="padding: 1rem;">Time</th>
+                    <th style="padding: 1rem;">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in alerts %}
+                <tr style="border-bottom: 1px solid var(--background);">
+                    <td style="padding: 1rem; color: var(--danger); font-weight: 800;">#FRD-{{ a.id }}</td>
+                    <td style="padding: 1rem; font-weight: 600;">{{ a.driver_name }}</td>
+                    <td style="padding: 1rem;">#{{ a.id }} - {{ a.item_name }}</td>
+                    <td style="padding: 1rem;">
+                        <span style="color: var(--danger);"><i class="fas fa-warning"></i> Geofence Breach</span>
+                    </td>
+                    <td style="padding: 1rem;" class="text-muted">{{ a.created_at }}</td>
+                    <td style="padding: 1rem;">
+                        {% if a.is_suspended %}
+                        <span
+                            style="background: #fee2e2; color: var(--danger); padding: 0.5rem 1rem; border-radius: 0.5rem; font-weight: 800; font-size: 0.75rem;">
+                            <i class="fas fa-user-slash"></i> PERMANENTLY SUSPENDED
+                        </span>
+                        {% else %}
+                        <button class="btn btn-primary"
+                            style="padding: 0.25rem 0.75rem; font-size: 0.75rem; background: var(--danger); border: none;"
+                            onclick="suspendDriver({{ a.driver_id }}, '{{ a.driver_name }}')">
+                            Suspend Driver
+                        </button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div style="text-align: center; padding: 4rem;">
+            <i class="fas fa-shield-check" style="font-size: 3rem; color: var(--accent); margin-bottom: 1.5rem;"></i>
+            <h3>No fraud alerts detected</h3>
+            <p class="text-muted">The system is currently secure. No route deviations tracked.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    async function suspendDriver(driverId, name) {
+        if (confirm(`Are you sure you want to PERMANENTLY SUSPEND driver: ${name}? They will be logged out and blocked immediately.`)) {
+            try {
+                const res = await fetch(`/api/suspend_driver/${driverId}`, { method: 'POST' });
+                const data = await res.json();
+                if (res.ok) {
+                    alert(data.message);
+                    location.reload();
+                } else {
+                    alert(data.error || "Failed to suspend driver.");
+                }
+            } catch (e) {
+                alert("Network error occurred.");
+            }
+        }
+    }
+</script>
+{% endblock %}
